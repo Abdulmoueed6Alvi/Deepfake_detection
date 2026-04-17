@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepAI-Enhanced Deepfake Detection</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🛡️ DeepAI-Enhanced Deepfake Detection</h1>
+        <p>Multi-layered AI analysis with DeepAI detector integration</p>
+      </div>
+
+      <div class="card">
+        <form method="POST" enctype="multipart/form-data">
+          <div class="upload-section">
+            <p>Upload an image or video file to analyze its authenticity</p>
+            <div class="file-input">
+              <input type="file" name="file" id="file" accept="image/*,video/*" required onchange="updateFileName()">
+              <label for="file">📁 Choose File</label>
+            </div>
+            <div id="file-status" class="file-status">No file selected</div>
+            <button type="submit" class="analyze-btn">🔍 Analyze</button>
+          </div>
+        </form>
+
+        {% if result %}
+        <div class="result-section">
+          <div class="result {{ 'real' if result == 'Real' else 'fake' }}">
+            {% if result == 'Real' %}
+              ✅ Real
+            {% else %}
+              ❌ Fake
+            {% endif %}
+          </div>
+          <div class="confidence">Confidence: {{ confidence }}</div>
+          <div class="quality">Image Quality: {{ quality }}</div>
+          <div class="content">Content Type: {{ content }}</div>
+          <div class="analysis">
+            <strong>Detailed Analysis:</strong><br>
+            {{ analysis|safe }}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="footer">
+        <p>🤖 DeepAI Integration | 🧠 Advanced AI Analysis | 🔍 GAN Fingerprint Analysis | 🔎 Reverse Image Check | 📊 Suspicion Scoring</p>
+        <p>Real-time processing | Multi-detector fusion | Access at <a href="http://127.0.0.1:5000" target="_blank">http://127.0.0.1:5000</a></p>
+      </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+  </body>
+</html>

@@ -1,0 +1,532 @@
+PROJECT COMPLETE EXPLANATION
+Fake Deepfake Misinformation Detection Project
+
+Date: 2026-04-17
+
+====================================================================
+1) PROJECT PURPOSE
+====================================================================
+This project is a deepfake detection system that combines:
+1. A machine learning training/evaluation pipeline (main.py + src modules)
+2. A Flask web app interface for practical file upload and prediction (web_app.py + templates/static)
+
+The core idea is a two-stream model:
+1. Spatial stream (pixel/edge/texture style cues)
+2. Frequency stream (DCT/FFT spectral cues)
+Then a fusion ensemble combines both outputs for final prediction.
+
+Labels in code:
+- Real class label is 1
+- Fake class label is 0
+
+====================================================================
+2) TOP-LEVEL FOLDER PURPOSES
+====================================================================
+- data/
+  Stores training/test image sets.
+  - data/real: generated or provided real images
+  - data/fake: generated or provided fake images
+  - data/test/real and data/test/fake: test data
+
+- models/
+  Stores serialized trained models (.pkl files):
+  - spatial_stream.pkl
+  - frequency_stream.pkl
+  - fusion_network.pkl
+
+- results/
+  Intended for evaluation outputs/plots.
+
+- src/
+  Core ML modules:
+  - data_loader.py
+  - two_stream_network.py
+  - metrics.py
+
+- templates/
+  Flask HTML templates.
+
+- static/
+  CSS and JavaScript assets for UI.
+
+- uploads/
+  Runtime upload storage for files sent through web UI.
+
+====================================================================
+3) FILE-BY-FILE EXPLANATION
+====================================================================
+
+--------------------------------------------------------------------
+README.md
+--------------------------------------------------------------------
+Purpose:
+- High-level project description and usage instructions.
+
+What it contains:
+- Problem statement and motivation.
+- Architecture summary (spatial + frequency + fusion).
+- Claimed dataset/method details.
+- Setup/run guidance.
+- Expected outputs and metrics explanation.
+
+Notes:
+- Some commands/paths are written for macOS and may need adaptation on Windows.
+- It describes intended behavior and expected performance characteristics.
+
+--------------------------------------------------------------------
+main.py
+--------------------------------------------------------------------
+Purpose:
+- End-to-end console pipeline for:
+  data generation -> training -> evaluation -> inference timing -> summary.
+
+How it works step-by-step:
+1. Adds src/ to Python path.
+2. Defines base directories for data/models/results relative to project root.
+3. Creates synthetic train and synthetic test datasets using DeepfakeDataLoader.
+4. Loads feature batches and combines them into full train/test dictionaries.
+5. Trains TwoStreamNetwork.
+6. Saves trained models to models/.
+7. Runs prediction on test set.
+8. Evaluates spatial, frequency, and fusion outputs with MetricsEvaluator.
+9. Benchmarks inference speed (time per image, FPS).
+10. Prints final report and returns summary dictionary.
+
+Algorithms used by this file (through modules):
+- DCT and FFT feature extraction
+- MLP classifier (spatial)
+- Random forest (frequency)
+- Gradient boosting (fusion ensemble)
+- Standard classification metrics and confusion matrix
+
+Key functions:
+- print_header(text): helper for formatted terminal output.
+- main(): full orchestration.
+
+Runtime behavior:
+- If any error occurs, traceback is printed and process exits with code 1.
+- On success, prints "All tests passed successfully!".
+
+--------------------------------------------------------------------
+src/data_loader.py
+--------------------------------------------------------------------
+Purpose:
+- Data generation and feature extraction for both streams.
+
+Class:
+- DeepfakeDataLoader
+
+Constructor:
+- __init__(data_dir, img_size=256, num_samples=100)
+  Stores dataset location, image size, sample count, and file lists.
+
+Major methods:
+1. generate_synthetic_data()
+   - Creates data_dir/real and data_dir/fake folders.
+   - Generates num_samples real and num_samples fake images.
+   - Saves images and tracks paths.
+
+2. _generate_real_image(seed)
+   - Creates random noise base.
+   - Adds smooth gradients.
+   - Applies Gaussian blur.
+   - Produces more natural-looking frequency behavior.
+
+3. _generate_fake_image(seed)
+   - Uses alternate random seed.
+   - Injects periodic sinusoidal patterns (GAN-like artifacts).
+   - Adds block-level artifacts (compression-like/blockiness).
+
+4. extract_spatial_features(img_path)
+   - Reads/resizes image.
+   - Converts to grayscale.
+   - Applies Canny edge detector.
+   - Computes grayscale histogram (32 bins).
+   - Returns normalized image, normalized edges, histogram.
+
+5. extract_frequency_features(img_path)
+   - Reads/resizes image and grayscale float conversion.
+   - Computes 2D DCT.
+   - Computes FFT magnitude + phase.
+   - Applies log scaling to magnitude.
+   - Returns full spectral arrays plus summary stats.
+
+6. load_batch(batch_size=32)
+   - Merges real and fake image paths with labels.
+   - Shuffles and processes in batches.
+   - For each image, computes both spatial and frequency features.
+   - Returns list of batch dictionaries.
+
+Algorithms in this file:
+- Synthetic data simulation logic.
+- Canny edges.
+- Grayscale histogram features.
+- 2D DCT (scipy.fftpack.dct).
+- 2D FFT (numpy.fft.fft2).
+
+Why it matters:
+- This file builds all input signals consumed by the two-stream model.
+
+--------------------------------------------------------------------
+src/two_stream_network.py
+--------------------------------------------------------------------
+Purpose:
+- Defines model architecture: spatial model, frequency model, and fusion ensemble.
+
+Classes and behavior:
+
+1. SpatialStreamNetwork
+   Model:
+   - MLPClassifier from scikit-learn
+   - hidden layers: (512, 256, 128)
+   - activation relu, solver adam, adaptive LR, early stopping
+
+   Feature assembly:
+   - Flattens normalized image
+   - Flattens edge map
+   - Uses histogram
+   - Concatenates sampled image + sampled edges + histogram
+
+   Methods:
+   - train, predict, predict_proba
+   - uses StandardScaler before model operations
+
+2. FrequencyStreamNetwork
+   Model:
+   - RandomForestClassifier
+   - n_estimators=50, max_depth=20, n_jobs=-1
+
+   Feature assembly:
+   - Frequency stats (dct/fft means/std + phase mean)
+   - First 1000 abs(DCT) features
+   - First 1000 FFT magnitude features
+
+   Methods:
+   - train, predict, predict_proba
+   - uses StandardScaler
+
+3. FusionNetwork
+   Model:
+   - GradientBoostingClassifier (n_estimators=50, max_depth=5)
+
+   Fusion logic:
+   - Weighted probability fusion function exists.
+   - Training/prediction for final output uses concatenated stream probabilities
+     as inputs to gradient boosting ensemble.
+
+4. TwoStreamNetwork
+   Orchestrator for entire architecture.
+
+   Train flow:
+   - Extract spatial and frequency features.
+   - Train spatial and frequency models.
+   - Collect stream probabilities.
+   - Train fusion model on combined stream probabilities.
+
+   Predict flow:
+   - Re-extract features for incoming batch.
+   - Produce stream predictions/probabilities.
+   - Produce final ensemble prediction/probability.
+
+   Persistence:
+   - save(model_dir): joblib dump for each component.
+   - load(model_dir): joblib load for each component.
+
+Algorithms in this file:
+- StandardScaler normalization
+- MLP neural network classifier
+- Random forest ensemble trees
+- Gradient boosting ensemble for stacked fusion
+
+Why it matters:
+- This is the project's core detection engine.
+
+--------------------------------------------------------------------
+src/metrics.py
+--------------------------------------------------------------------
+Purpose:
+- Centralized evaluation and reporting utilities.
+
+Class:
+- MetricsEvaluator
+
+Main capabilities:
+1. calculate_accuracy
+2. calculate_log_loss (with clipping for numerical stability)
+3. calculate_confusion_matrix
+   - Extracts TP, TN, FP, FN
+   - Computes sensitivity, specificity, precision, F1
+4. calculate_inference_time
+   - Runs prediction multiple times
+   - Reports avg time/image, std-dev, FPS
+5. evaluate
+   - Executes all core metrics and stores in self.results
+6. print_report
+   - Nicely formatted console report
+7. plot_confusion_matrix
+8. plot_metrics_comparison
+
+Algorithms/metrics used:
+- accuracy_score
+- log_loss
+- confusion_matrix
+- derived metrics from confusion matrix
+- timing with time.time
+- matplotlib visualization
+
+Why it matters:
+- Provides objective measurement of model quality and speed.
+
+--------------------------------------------------------------------
+web_app.py
+--------------------------------------------------------------------
+Purpose:
+- Flask application that provides a browser-based detection interface.
+
+High-level architecture:
+1. Upload file (image/video)
+2. If video, extract first frame
+3. Load trained model or quickly train one if missing
+4. Run base model prediction + additional heuristic analyses
+5. Compute suspicion score and explanation text
+6. Render human-readable result
+
+Important globals/config:
+- UPLOAD_FOLDER: project/uploads
+- ALLOWED_EXTENSIONS: image + common video formats
+- MODEL_DIR: project/models
+- model: global TwoStreamNetwork instance
+
+Primary helper functions:
+- allowed_file(filename): extension guard
+- load_or_train_model(): loads pkl models, otherwise trains on local synthetic data
+- extract_frame_from_video(video_path, img_output_path): first-frame extraction with OpenCV
+- predict_image(image_path): central scoring and explanation pipeline
+
+Additional analysis functions in this file:
+1. calculate_quality_score
+   - Laplacian variance (sharpness), brightness, contrast, frequency quality
+
+2. detect_content_type
+   - Face detection via Haar cascade
+   - Heuristics for text/document, nature/green content, graphic/logo
+
+3. analyze_facial_symmetry
+   - Largest detected face split left/right
+   - MSE-based symmetry score
+
+4. analyze_skin_texture
+   - Bilateral smoothing difference + edge/texture measures
+
+5. analyze_lighting_consistency
+   - Sobel gradients + shadow direction consistency heuristics
+
+6. analyze_object_boundaries
+   - Canny edges + morphology + Hough lines + boundary continuity heuristics
+
+7. analyze_gan_fingerprints
+   - FFT magnitude/phase analysis
+   - Grid periodicity proxy
+   - Spectral variance ratios
+   - Phase coherence
+   - High-frequency noise patterns
+   - GAN type guess heuristic (StyleGAN/DCGAN/WGAN/VAE-GAN)
+
+8. reverse_image_search_placeholder
+   - Placeholder only (not real reverse API)
+   - Uses resolution/hash heuristics
+
+9. analyze_with_deepai
+   - Optional external API call to DeepAI AI detector
+   - Uses placeholder key by default, fallback message in demo mode
+
+Decision logic in predict_image:
+- Starts with model ensemble prediction and probability.
+- Computes AI suspicion score using multiple heuristics.
+- If suspicion > threshold, can override result toward Fake with reason.
+- Returns final label/probability and detailed analysis strings.
+
+Flask route:
+- @app.route('/', methods=['GET', 'POST'])
+  - Handles upload, validation, optional video frame extraction,
+    model loading/training, prediction, and template rendering.
+
+Run mode:
+- When executed directly, calls load_or_train_model() then app.run(debug=True).
+
+Algorithms in this file (in addition to core model):
+- Haar cascade face detection
+- Sobel gradients
+- Canny edge detection
+- Hough lines
+- Morphological operations
+- FFT-based heuristic artifact analysis
+- Multi-signal weighted suspicion scoring
+
+Why it matters:
+- Turns model into a usable product with explainable outputs.
+
+--------------------------------------------------------------------
+templates/index.html
+--------------------------------------------------------------------
+Purpose:
+- Frontend page served by Flask.
+
+What it does:
+- Displays app title/subtitle.
+- Provides file upload form (multipart/form-data).
+- Shows real/fake result block when prediction exists.
+- Shows confidence, quality, content type, and detailed analysis.
+- Loads static CSS and JS assets.
+
+Template engine:
+- Jinja2 expressions and conditionals:
+  - {{ ... }} output values
+  - {% if result %} conditional rendering
+
+Why it matters:
+- Defines the user interaction surface for the detector.
+
+--------------------------------------------------------------------
+static/styles.css
+--------------------------------------------------------------------
+Purpose:
+- Visual styling for the web interface.
+
+Main styling features:
+- Gradient backgrounds and animated card entry.
+- Responsive centered layout.
+- Styled upload button and analyze button.
+- Result color-coding:
+  - .result.real is green
+  - .result.fake is red
+- Footer styles and mobile adjustments.
+
+Why it matters:
+- Improves usability and readability of prediction output.
+
+--------------------------------------------------------------------
+static/script.js
+--------------------------------------------------------------------
+Purpose:
+- Small UI interaction helper.
+
+Function:
+- updateFileName()
+  - Reads selected file from file input.
+  - Updates status text to show selected filename.
+  - Toggles CSS class for visual feedback.
+
+Why it matters:
+- Provides immediate user feedback before submission.
+
+====================================================================
+4) END-TO-END DATA FLOW (TRAINING PIPELINE)
+====================================================================
+1. main.py initializes directories and parameters.
+2. data_loader generates synthetic real/fake images.
+3. data_loader extracts spatial and frequency features.
+4. two_stream_network trains:
+   - MLP on spatial features
+   - Random forest on frequency features
+   - Gradient boosting on stacked stream probabilities
+5. metrics computes objective scores and prints reports.
+6. models are saved for later web use.
+
+====================================================================
+5) END-TO-END DATA FLOW (WEB APP INFERENCE)
+====================================================================
+1. User uploads image/video in browser.
+2. Flask stores upload in uploads/.
+3. For video, first frame is extracted.
+4. Model is loaded from models/ or trained if missing.
+5. predict_image computes base model prediction.
+6. Multiple heuristic analyzers run.
+7. Combined suspicion logic decides final label + reason.
+8. Template renders result, confidence, quality, content, analysis.
+
+====================================================================
+6) ALGORITHMS, MODELS, AND TECHNIQUES USED
+====================================================================
+Core ML:
+- MLPClassifier (spatial stream)
+- RandomForestClassifier (frequency stream)
+- GradientBoostingClassifier (fusion stacker)
+- StandardScaler for feature normalization
+
+Signal/Image processing:
+- DCT (discrete cosine transform)
+- FFT (fast Fourier transform)
+- Canny edge detection
+- Sobel gradients
+- Bilateral filtering
+- Hough line detection
+- Laplacian variance for sharpness
+- Haar cascade face detection
+
+Evaluation:
+- Accuracy
+- Log loss
+- Precision
+- Sensitivity/Recall
+- Specificity
+- F1 score
+- Confusion matrix
+- Inference time and FPS
+
+Web stack:
+- Flask server and Jinja2 templating
+- HTML/CSS/JavaScript frontend
+- Optional external HTTP API call (DeepAI)
+
+====================================================================
+7) WHAT EACH FILE DEPENDS ON
+====================================================================
+Python libraries imported across project:
+- os, sys, time, random, uuid
+- numpy
+- scipy.fftpack.dct
+- cv2 (OpenCV)
+- PIL.Image (imported in data_loader; currently not actively used)
+- scikit-learn modules (preprocessing, models, metrics)
+- joblib
+- matplotlib
+- flask
+- requests
+- base64
+
+Static/frontend:
+- Google Fonts (Inter)
+
+====================================================================
+8) PRACTICAL NOTES AND LIMITATIONS
+====================================================================
+1. Dataset is synthetic in this code path; real-world generalization is limited.
+2. Heuristic analysis in web_app.py is rule-based and may produce false positives/negatives.
+3. reverse_image_search_placeholder is not a true reverse image search implementation.
+4. DeepAI API requires a real API key; otherwise fallback message is used.
+5. app.run(debug=True) is development mode, not production deployment.
+6. The project uses classic ML with engineered features, not end-to-end deep CNN training.
+
+====================================================================
+9) QUICK USAGE SUMMARY
+====================================================================
+Training/evaluation pipeline:
+- Run main.py to generate data, train models, evaluate, and save pkl files.
+
+Interactive usage:
+- Run web_app.py and open http://127.0.0.1:5000
+- Upload image/video and review output explanation.
+
+====================================================================
+10) CONCLUSION
+====================================================================
+This repository combines:
+- Traditional signal processing (DCT/FFT + edge/gradient analysis)
+- Classical machine learning ensembles (MLP + RF + GB)
+- Explainability-oriented heuristic checks
+- A deployable Flask UI for user interaction
+
+The design is educational and practical for demonstrating deepfake detection
+concepts, with clear extension points for real datasets, stronger models,
+and production hardening.
