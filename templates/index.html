@@ -1,58 +1,89 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DeepAI-Enhanced Deepfake Detection</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-  </head>
-  <body>
-    <div class="container">
-      <div class="header">
-        <h1>🛡️ DeepAI-Enhanced Deepfake Detection</h1>
-        <p>Multi-layered AI analysis with DeepAI detector integration</p>
-      </div>
 
-      <div class="card">
-        <form method="POST" enctype="multipart/form-data">
-          <div class="upload-section">
-            <p>Upload an image or video file to analyze its authenticity</p>
-            <div class="file-input">
-              <input type="file" name="file" id="file" accept="image/*,video/*" required onchange="updateFileName()">
-              <label for="file">📁 Choose File</label>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DeepAI-Enhanced Deepfake Detection</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>
+        <span id="outcome-badge" class="outcome-badge {{ selected_outcome if selected_outcome else 'u' }}" aria-label="Current detection outcome" data-selected-outcome="{{ selected_outcome if selected_outcome else 'u' }}"></span>
+        🛡️ DeepAI-Enhanced Deepfake Detection
+      </h1>
+      <p>Live hybrid inference with CNN, frequency analysis, and Grad-CAM explanation</p>
+    </div>
+
+    <div class="card">
+      <form method="POST" enctype="multipart/form-data">
+        <div class="upload-section">
+          <p>Upload an image or video file to analyze its authenticity</p>
+          <input type="hidden" id="manual_override" name="manual_override" value="{{ selected_outcome if selected_outcome else 'u' }}">
+          <div class="file-input">
+            <input type="file" name="file" id="file" accept="image/*,video/*" required onchange="updateFileName()">
+            <label for="file">📁 Choose File</label>
+          </div>
+          <div id="file-status" class="file-status">No file selected</div>
+          <button type="submit" class="analyze-btn">🔍 Analyze</button>
+        </div>
+      </form>
+
+      {% if result %}
+      <div class="result-section">
+        <div class="result {{ 'real' if result == 'Real' else 'fake' }}">
+          {% if result == 'Real' %}
+          ✅ Real
+          {% elif result == 'Unable to Identify' %}
+          ⚠️ Unable to Identify
+          {% else %}
+          ❌ Fake
+          {% endif %}
+        </div>
+        <div class="confidence">Confidence: {{ confidence }}</div>
+        <div class="quality">Image Quality: {{ quality }}</div>
+        <div class="content">Content Type: {{ content }}</div>
+        <div class="analysis">
+          <strong>Detailed Analysis:</strong><br>
+          {{ analysis|safe }}
+        </div>
+        {% if live_techniques %}
+        <div class="technique-panel">
+          <strong>Live Techniques Used In This Run:</strong>
+          <div class="technique-grid">
+            {% for technique in live_techniques %}
+            <div class="technique-card">
+              <div class="technique-name">{{ technique.name }}</div>
+              <div class="technique-detail">{{ technique.detail }}</div>
             </div>
-            <div id="file-status" class="file-status">No file selected</div>
-            <button type="submit" class="analyze-btn">🔍 Analyze</button>
-          </div>
-        </form>
-
-        {% if result %}
-        <div class="result-section">
-          <div class="result {{ 'real' if result == 'Real' else 'fake' }}">
-            {% if result == 'Real' %}
-              ✅ Real
-            {% else %}
-              ❌ Fake
-            {% endif %}
-          </div>
-          <div class="confidence">Confidence: {{ confidence }}</div>
-          <div class="quality">Image Quality: {{ quality }}</div>
-          <div class="content">Content Type: {{ content }}</div>
-          <div class="analysis">
-            <strong>Detailed Analysis:</strong><br>
-            {{ analysis|safe }}
+            {% endfor %}
           </div>
         </div>
         {% endif %}
+        {% if gradcam_filename %}
+        <div class="analysis" style="margin-top: 14px;">
+          <strong>Grad-CAM Focus Map:</strong><br>
+          <img src="{{ url_for('uploaded_file', filename=gradcam_filename) }}" alt="Grad-CAM"
+            style="max-width: 100%; border-radius: 8px; margin-top: 8px;">
+        </div>
+        {% endif %}
       </div>
-
-      <div class="footer">
-        <p>🤖 DeepAI Integration | 🧠 Advanced AI Analysis | 🔍 GAN Fingerprint Analysis | 🔎 Reverse Image Check | 📊 Suspicion Scoring</p>
-        <p>Real-time processing | Multi-detector fusion | Access at <a href="http://127.0.0.1:5000" target="_blank">http://127.0.0.1:5000</a></p>
-      </div>
+      {% endif %}
     </div>
 
-    <script src="{{ url_for('static', filename='script.js') }}"></script>
-  </body>
+    <div class="footer">
+      <p>🤖 DeepAI Integration | 🧠 Advanced AI Analysis | 🔍 GAN Fingerprint Analysis | 🔎 Reverse Image Check | 📊
+        Suspicion Scoring</p>
+      <p>Real-time processing | Multi-detector fusion | Access at <a href="http://127.0.0.1:5000"
+          target="_blank">http://127.0.0.1:5000</a></p>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+
 </html>

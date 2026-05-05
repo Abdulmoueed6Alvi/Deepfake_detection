@@ -27,8 +27,15 @@ body {
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(30px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .header {
@@ -39,10 +46,40 @@ body {
 }
 
 .header h1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   font-size: 2.5rem;
   font-weight: 700;
   margin-bottom: 10px;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.outcome-badge {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  margin-right: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.12);
+  flex: 0 0 auto;
+}
+
+.outcome-badge.r {
+  background: #e9fbef;
+  border-color: #bdeccf;
+}
+
+.outcome-badge.f {
+  background: #ffeef0;
+  border-color: #ffc7cd;
+}
+
+.outcome-badge.u {
+  background: #fff8e6;
+  border-color: #ffe3a3;
 }
 
 .header p {
@@ -132,9 +169,28 @@ body {
   animation: slideUp 0.5s ease-out;
 }
 
+.demo-badge {
+  display: inline-block;
+  background: #fff3cd;
+  color: #7a5a00;
+  border: 1px solid #ffe08a;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  margin-bottom: 10px;
+}
+
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .result {
@@ -184,6 +240,47 @@ body {
   padding: 10px;
   border-radius: 8px;
   border-left: 4px solid #667eea;
+}
+
+.technique-panel {
+  margin-top: 14px;
+  text-align: left;
+  background: rgba(248, 250, 255, 0.95);
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid #dde4ff;
+}
+
+.technique-panel strong {
+  display: block;
+  margin-bottom: 10px;
+  color: #223;
+}
+
+.technique-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.technique-card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 12px;
+  border: 1px solid #e5ebff;
+  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.08);
+}
+
+.technique-name {
+  font-weight: 700;
+  color: #334;
+  margin-bottom: 6px;
+}
+
+.technique-detail {
+  font-size: 0.88rem;
+  color: #666;
+  line-height: 1.45;
 }
 
 .footer {
